@@ -9,6 +9,10 @@ import qs.components.misc
 Scope {
     property alias lock: lock
 
+    PillScreen {
+        id: pillScreen
+    }
+
     WlSessionLock {
         id: lock
 
@@ -17,6 +21,7 @@ Scope {
         LockSurface {
             lock: lock
             pam: pam
+            pillScreen: pillScreen
         }
     }
 
