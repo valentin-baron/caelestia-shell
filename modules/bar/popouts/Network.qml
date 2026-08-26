@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Caelestia
 import Caelestia.Config
 import Caelestia.I18n
 import qs.components
@@ -336,6 +337,212 @@ ColumnLayout {
                             type: Anim.DefaultEffects
                         }
                     }
+                }
+            }
+        }
+    }
+
+    // VPN section - NetworkManager VPN profiles (wireguard + plugin VPNs),
+    // shown in both views since a VPN rides on top of either connection.
+    StyledText {
+        visible: Nmcli.vpnConnections.length > 0
+        Layout.preferredHeight: visible ? implicitHeight : 0
+        Layout.topMargin: visible ? Tokens.spacing.small : 0
+        Layout.rightMargin: Tokens.padding.extraSmall
+        text: qsTr("VPN connections")
+        font: Tokens.font.body.builders.medium.weight(Font.Medium).build()
+    }
+
+    Repeater {
+        model: ScriptModel {
+            values: [...Nmcli.vpnConnections].sort((a, b) => (b.active - a.active) || a.name.localeCompare(b.name)).slice(0, 8)
+        }
+
+        RowLayout {
+            id: vpnItem
+
+            required property Nmcli.VpnConnection modelData
+            readonly property bool loading: Nmcli.connectingVpnUuid === modelData.uuid
+
+            Layout.fillWidth: true
+            Layout.rightMargin: Tokens.padding.extraSmall
+            spacing: Tokens.spacing.small
+
+            opacity: 0
+            scale: 0.7
+
+            Component.onCompleted: {
+                opacity = 1;
+                scale = 1;
+            }
+
+            Behavior on opacity {
+                Anim {
+                    type: Anim.DefaultEffects
+                }
+            }
+
+            Behavior on scale {
+                Anim {}
+            }
+
+            MaterialIcon {
+                text: vpnItem.modelData.active ? "vpn_key" : "vpn_key_off"
+                fill: vpnItem.modelData.active ? 1 : 0
+                color: vpnItem.modelData.active ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
+                animate: true
+            }
+
+            StyledText {
+                Layout.leftMargin: Tokens.spacing.extraSmall
+                Layout.rightMargin: Tokens.spacing.extraSmall
+                Layout.fillWidth: true
+                text: vpnItem.modelData.name
+                elide: Text.ElideRight
+                font: Tokens.font.body.builders.medium.weight(vpnItem.modelData.active ? Font.Medium : Font.Normal).build()
+                color: vpnItem.modelData.active ? Colours.palette.m3primary : Colours.palette.m3onSurface
+            }
+
+            StyledRect {
+                implicitWidth: implicitHeight
+                implicitHeight: vpnConnectIcon.implicitHeight + Tokens.padding.extraSmall
+
+                radius: Tokens.rounding.full
+                color: Qt.alpha(Colours.palette.m3primary, vpnItem.modelData.active ? 1 : 0)
+
+                CircularIndicator {
+                    anchors.fill: parent
+                    running: vpnItem.loading
+                }
+
+                StateLayer {
+                    color: vpnItem.modelData.active ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
+                    disabled: vpnItem.loading
+
+                    onClicked: {
+                        if (vpnItem.modelData.active) {
+                            Nmcli.deactivateVpn(vpnItem.modelData.uuid, result => {
+                                if (!result.success)
+                                    Toaster.toast(qsTr("VPN disconnection failed"), result.error.trim() || qsTr("Could not deactivate %1").arg(vpnItem.modelData.name), "vpn_key_alert", Toast.Error);
+                            });
+                        } else {
+                            Nmcli.activateVpn(vpnItem.modelData.uuid, result => {
+                                if (!result.success)
+                                    Toaster.toast(qsTr("VPN connection failed"), result.error.trim() || qsTr("Could not activate %1").arg(vpnItem.modelData.name), "vpn_key_alert", Toast.Error);
+                            });
+                        }
+                    }
+                }
+
+                MaterialIcon {
+                    id: vpnConnectIcon
+
+                    anchors.centerIn: parent
+                    animate: true
+                    text: vpnItem.modelData.active ? "link_off" : "link"
+                    color: vpnItem.modelData.active ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
+
+                    opacity: vpnItem.loading ? 0 : 1
+
+                    Behavior on opacity {
+                        Anim {
+                            type: Anim.DefaultEffects
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // VPN providers section - the adapter-driven system (services/VPN.qml: wireguard,
+    // warp, netbird, tailscale, protonvpn, or a fully custom entry), separate from the
+    // NetworkManager profiles above. Shown in both views for the same reason. The header
+    // Toggle connects/disconnects whichever provider is selected; tapping a row in the
+    // list below switches which one that is (same split as the Nexus VPN providers page).
+    StyledText {
+        visible: VPN.providers.length > 0
+        Layout.preferredHeight: visible ? implicitHeight : 0
+        Layout.topMargin: visible ? Tokens.spacing.small : 0
+        Layout.rightMargin: Tokens.padding.extraSmall
+        text: qsTr("VPN providers")
+        font: Tokens.font.body.builders.medium.weight(Font.Medium).build()
+    }
+
+    Toggle {
+        visible: VPN.providers.length > 0
+        Layout.preferredHeight: visible ? implicitHeight : 0
+        label: {
+            const p = VPN.providers.find(p => p.id === VPN.selectedProvider);
+            return p ? p.displayName : qsTr("VPN");
+        }
+        checked: VPN.connected
+        toggle.enabled: !VPN.connecting && !VPN.disconnecting && VPN.providers.length > 0
+        toggle.onToggled: VPN.toggle()
+    }
+
+    Repeater {
+        model: ScriptModel {
+            // Only worth listing individually when there's more than one to pick between;
+            // with a single provider the header Toggle above is the whole UI for it.
+            values: VPN.providers.length > 1 ? [...VPN.providers] : []
+        }
+
+        Item {
+            id: providerItem
+
+            required property var modelData // QML types are annoying (causes null errors on destruction if typed correctly)
+            required property int index
+            readonly property bool isSelected: modelData.id === VPN.selectedProvider
+
+            Layout.fillWidth: true
+            Layout.rightMargin: Tokens.padding.extraSmall
+            implicitHeight: providerLayout.implicitHeight
+
+            opacity: 0
+            scale: 0.7
+
+            Component.onCompleted: {
+                opacity = 1;
+                scale = 1;
+            }
+
+            Behavior on opacity {
+                Anim {
+                    type: Anim.DefaultEffects
+                }
+            }
+
+            Behavior on scale {
+                Anim {}
+            }
+
+            StateLayer {
+                disabled: providerItem.isSelected
+                radius: Tokens.rounding.extraSmall
+                onClicked: VPN.setActiveProvider(providerItem.index)
+            }
+
+            RowLayout {
+                id: providerLayout
+
+                anchors.fill: parent
+                spacing: Tokens.spacing.small
+
+                MaterialIcon {
+                    text: providerItem.isSelected ? "vpn_key" : "vpn_key_off"
+                    fill: providerItem.isSelected ? 1 : 0
+                    color: providerItem.isSelected ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
+                    animate: true
+                }
+
+                StyledText {
+                    Layout.leftMargin: Tokens.spacing.extraSmall
+                    Layout.rightMargin: Tokens.spacing.extraSmall
+                    Layout.fillWidth: true
+                    text: providerItem.modelData.displayName
+                    elide: Text.ElideRight
+                    font: Tokens.font.body.builders.medium.weight(providerItem.isSelected ? Font.Medium : Font.Normal).build()
+                    color: providerItem.isSelected ? Colours.palette.m3primary : Colours.palette.m3onSurface
                 }
             }
         }
