@@ -23,6 +23,7 @@ Scope {
     readonly property alias passwd: passwd
     readonly property alias fprint: fprint
     readonly property alias face: face
+    readonly property alias rfid: rfid
 
     // Name of both the PAM config in assets/pam.d and the provider's executable
     readonly property string faceAuthProvider: {
@@ -39,6 +40,24 @@ Scope {
     property string passwordErrorMessage: ""
     property int state
     property string buffer
+
+    // What the keypad's navigation syms sit on. Hyprland pushes a fresh keymap to the
+    // focused client after resume without re-sending modifiers, so the lock surface
+    // (which never loses focus) is left believing numlock is off and keypad digits
+    // arrive as these syms with empty text. Key_Delete is KP_Separator: "," on de.
+    readonly property var kpDigits: ({
+        [Qt.Key_Insert]: "0",
+        [Qt.Key_End]: "1",
+        [Qt.Key_Down]: "2",
+        [Qt.Key_PageDown]: "3",
+        [Qt.Key_Left]: "4",
+        [Qt.Key_Clear]: "5",
+        [Qt.Key_Right]: "6",
+        [Qt.Key_Home]: "7",
+        [Qt.Key_Up]: "8",
+        [Qt.Key_PageUp]: "9",
+        [Qt.Key_Delete]: ","
+    })
 
     signal flashMsg
 
@@ -64,6 +83,8 @@ Scope {
             buffer = "";
         } else if (event.key === Qt.Key_Backspace) {
             buffer = buffer.slice(0, -1);
+        } else if (event.modifiers & Qt.KeypadModifier && kpDigits[event.key] !== undefined) {
+            buffer += kpDigits[event.key];
         } else if (/^[^\x00-\x1F\x7F-\x9F]+$/.test(event.text)) {
             // Allow anything except control characters
             buffer += event.text;
@@ -79,7 +100,7 @@ Scope {
     }
 
     function clearTransientState(): void {
-        for (const obj of [root, fprint, face])
+        for (const obj of [root, fprint, face, rfid])
             if (obj.state !== Pam.MaxTries)
                 obj.state = Pam.None;
     }
@@ -161,6 +182,23 @@ Scope {
         maxTries: GlobalConfig.lock.maxFaceAuthTries
     }
 
+    // Phone unlock over NFC (~/workspaces/esp32-rfid, desktop only): rfid-auth waits for a tap
+    // and checks the phone's signature. Inert wherever the script, an enrolled key or the reader
+    // is missing -- which is every machine but the desktop.
+    ManualPamContext {
+        id: rfid
+
+        config: "rfid"
+        availCommand: ["sh", "-c", "test -x \"$HOME/workspaces/esp32-rfid/host/rfid-auth\" && test -s \"$HOME/.config/rfid-unlock/keys\" && test -e /dev/serial/by-id/usb-Silicon_Labs_CP2102_USB_to_UART_Bridge_Controller_0001-if00-port0"]
+        retryOnFail: true
+        enabled: true
+        maxTries: 5
+        onAvailProcExited: {
+            if (rfid.canAttempt && !rfid.active)
+                rfid.start();
+        }
+    }
+
     Connections {
         function onResumed(): void {
             if (face.canAttempt && !face.active && GlobalConfig.lock.triggerFaceAuthOnWake)
@@ -177,6 +215,8 @@ Scope {
                 face.checkAvailable();
                 fprint.reset();
                 face.reset();
+                rfid.reset();
+                rfid.checkAvailable();
                 root.buffer = "";
                 root.state = Pam.None;
                 root.lockMessage = "";
@@ -186,6 +226,7 @@ Scope {
         function onUnlock(): void {
             fprint.abort();
             face.abort();
+            rfid.abort();
             passwd.abort();
         }
 
