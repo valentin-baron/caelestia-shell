@@ -12,6 +12,7 @@ import qs.utils
 Item {
     id: root
 
+    property string screenName
     property bool completed
 
     Component.onCompleted: completed = true
@@ -86,5 +87,6 @@ Item {
         id: impl
 
         anchors.fill: parent
+        source: Wallpapers.forScreen(root.screenName)
     }
 }
