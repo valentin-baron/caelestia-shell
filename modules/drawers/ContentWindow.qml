@@ -24,16 +24,24 @@ StyledWindow {
 
     readonly property HyprlandMonitor monitor: Hypr.monitorFor(screen)
     readonly property bool hasSpecialWorkspace: (monitor?.lastIpcObject.specialWorkspace?.name.length ?? 0) > 0
-    readonly property bool hasFullscreenOnNormalWs: monitor?.activeWorkspace?.toplevels.values.some(t => t.lastIpcObject.fullscreen > 1) ?? false
+    readonly property bool hasFullscreenOnNormalWs: monitor?.activeWorkspace?.toplevels.values.some(t => isFullscreenLike(t)) ?? false
     readonly property bool hasFullscreen: {
         if (hasSpecialWorkspace) {
             const specialName = monitor?.lastIpcObject.specialWorkspace?.name;
             if (!specialName)
                 return false;
             const specialWs = Hypr.workspaces.values.find(ws => ws.name === specialName);
-            return specialWs?.toplevels.values.some(t => t.lastIpcObject.fullscreen > 1) ?? false;
+            return specialWs?.toplevels.values.some(t => isFullscreenLike(t)) ?? false;
         }
         return hasFullscreenOnNormalWs;
+    }
+
+    // A window tagged "hidebar" by a Hyprland rule counts as fullscreen, so a window laid over
+    // the bar's spot (the hypr config's split RDP session) gets the bar and border out of its way.
+    // Rule-applied tags carry a trailing "*".
+    function isFullscreenLike(t: HyprlandToplevel): bool {
+        const ipc = t.lastIpcObject;
+        return ipc.fullscreen > 1 || (ipc.tags?.some(tag => tag.replace(/\*$/, "") === "hidebar") ?? false);
     }
 
     // Shortcut-opened drawers over a fullscreen window: Hyprland draws fullscreen windows above
