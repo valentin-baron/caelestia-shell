@@ -134,6 +134,11 @@ Item {
         }
 
         Popout {
+            name: "power"
+            sourceComponent: PowerPopout {}
+        }
+
+        Popout {
             name: "calendar"
             sourceComponent: Item {
                 width: 300

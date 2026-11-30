@@ -18,7 +18,9 @@ Item {
         implicitWidth: implicitHeight
         implicitHeight: icon.implicitHeight + Tokens.padding.small
         radius: Tokens.rounding.full
-        onClicked: root.screenState.session = !root.screenState.session
+        // Hovering opens the power popout (Bar.checkPopout) right here; the session drawer on
+        // the far right edge stays reachable by keybind.
+        onClicked: {}
     }
 
     MaterialIcon {
