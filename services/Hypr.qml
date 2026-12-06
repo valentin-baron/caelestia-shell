@@ -331,7 +331,15 @@ Singleton {
     }
 
     onUsingLuaChanged: reloadDynamicConfs()
-    Component.onCompleted: reloadDynamicConfs()
+    // Toplevels' lastIpcObject (fullscreen state, tags) is only filled by a refresh, and the
+    // events below only refresh on change -- so a shell started under an already-fullscreen
+    // window thought nothing was fullscreen until the next window event.
+    Component.onCompleted: {
+        reloadDynamicConfs();
+        Hyprland.refreshToplevels();
+        Hyprland.refreshWorkspaces();
+        Hyprland.refreshMonitors();
+    }
 
     Connections {
         function onRawEvent(event: HyprlandEvent): void {
