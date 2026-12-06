@@ -39,6 +39,10 @@ Item {
     }
 
     visible: offsetScale < 1
+    // The app slider is per-gesture: once the OSD is gone, the next plain volume key shows
+    // just the usual sliders again.
+    onVisibleChanged: if (!visible)
+        Audio.appStream = null
     anchors.rightMargin: (-implicitWidth - 5 - sidebarOffset) * offsetScale
     implicitWidth: content.implicitWidth
     implicitHeight: content.implicitHeight
@@ -67,6 +71,10 @@ Item {
         function onSourceVolumeChanged(): void {
             root.show();
             root.sourceVolume = Audio.sourceVolume;
+        }
+
+        function onAppStepped(): void {
+            root.show();
         }
 
         target: Audio

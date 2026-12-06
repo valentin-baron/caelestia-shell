@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Templates
 import Caelestia.Config
+import Caelestia.Multimedia
 import qs.components
 import qs.components.effects
 import qs.services
@@ -9,6 +10,9 @@ Slider {
     id: root
 
     required property string icon
+    // An image (e.g. an app icon) shown on the handle in place of the glyph when it loads.
+    property string iconSource: ""
+    property color fillColor: Colours.palette.m3secondary
     property real oldValue
     property bool initialized
 
@@ -25,7 +29,7 @@ Slider {
             y: root.handle.y
             implicitHeight: parent.height - y
 
-            color: Colours.palette.m3secondary
+            color: root.fillColor
             radius: parent.radius
         }
     }
@@ -62,10 +66,22 @@ Slider {
                 acceptedButtons: Qt.NoButton
             }
 
+            Visual {
+                id: image
+
+                anchors.centerIn: parent
+                width: parent.width * 0.7
+                height: width
+                source: root.iconSource
+                visible: root.iconSource !== "" && ready && !icon.moving
+            }
+
             MaterialIcon {
                 id: icon
 
                 property bool moving
+
+                visible: !image.visible
 
                 anchors.centerIn: parent
                 anchors.verticalCenterOffset: 1

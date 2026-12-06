@@ -53,6 +53,36 @@ Item {
             }
         }
 
+        // Focused app's volume, while the app-volume shortcut is in use. Tertiary fill and the
+        // app's icon on the handle so it never reads as the speaker slider.
+        WrappedLoader {
+            shouldBeActive: !!Audio.appStream
+
+            sourceComponent: CustomMouseArea {
+                function onWheel(event: WheelEvent) {
+                    const s = Audio.appStream;
+                    if (event.angleDelta.y > 0)
+                        Audio.setStreamVolume(s, Audio.getStreamVolume(s) + GlobalConfig.services.audioIncrement);
+                    else if (event.angleDelta.y < 0)
+                        Audio.setStreamVolume(s, Audio.getStreamVolume(s) - GlobalConfig.services.audioIncrement);
+                }
+
+                implicitWidth: Tokens.sizes.osd.sliderWidth
+                implicitHeight: Tokens.sizes.osd.sliderHeight
+
+                FilledSlider {
+                    anchors.fill: parent
+
+                    icon: Icons.getAppCategoryIcon(Audio.appClass, "apps")
+                    iconSource: Icons.getWindowIcon(Audio.appClass)
+                    fillColor: Colours.palette.m3tertiary
+                    value: Audio.appStream?.audio?.volume ?? 0
+                    to: GlobalConfig.services.maxVolume
+                    onMoved: Audio.setStreamVolume(Audio.appStream, value)
+                }
+            }
+        }
+
         // Microphone volume
         WrappedLoader {
             shouldBeActive: Config.osd.enableMicrophone && (!Config.osd.enableBrightness || !root.screenState.session)

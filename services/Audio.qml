@@ -28,6 +28,11 @@ Singleton {
     readonly property bool sourceMuted: !!source?.audio?.muted
     readonly property real sourceVolume: source?.audio?.volume ?? 0
 
+    // Last stream stepped by the app-volume shortcut, shown in the OSD until it hides.
+    property PwNode appStream: null
+    property string appClass: ""
+    signal appStepped
+
     readonly property alias cava: cava
     readonly property alias beatTracker: beatTracker
 
@@ -186,6 +191,22 @@ Singleton {
     IpcHandler {
         function cycleOutput(): void {
             root.cycleNextAudioOutput();
+        }
+
+        // ids: comma-separated PipeWire node ids of the focused window's streams (matched by
+        // ~/.config/hypr/Scripts/app-volume). Steps each one; empty ids toasts instead.
+        function stepApp(ids: string, delta: real, windowClass: string, title: string): void {
+            const wanted = ids.split(",").filter(i => i).map(i => parseInt(i));
+            const matched = root.streams.filter(s => wanted.includes(s.id));
+            if (matched.length === 0) {
+                Toaster.toast(Tr.tr("No app audio"), Tr.tr("%1 is not playing anything").arg(title || windowClass || Tr.tr("This window")), "music_off");
+                return;
+            }
+            for (const s of matched)
+                root.setStreamVolume(s, root.getStreamVolume(s) + delta);
+            root.appStream = matched[0];
+            root.appClass = windowClass;
+            root.appStepped();
         }
 
         target: "audio"
