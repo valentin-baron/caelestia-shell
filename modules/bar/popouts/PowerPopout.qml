@@ -38,6 +38,7 @@ ColumnLayout {
 
     Action {
         text: qsTr("Reboot to Windows")
+        visible: WindowsBoot.available
         icon: "desktop_windows"
         command: [`${Paths.home}/.local/bin/reboot-to-windows`]
     }

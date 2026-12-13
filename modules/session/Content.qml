@@ -82,7 +82,7 @@ Column {
         command: Config.session.commands.reboot
 
         KeyNavigation.up: hibernate
-        KeyNavigation.down: windows
+        KeyNavigation.down: WindowsBoot.available ? windows : null
     }
 
     // Not part of Config.session — SessionCommands is a fixed struct in the
@@ -90,6 +90,7 @@ Column {
     SessionButton {
         id: windows
 
+        visible: WindowsBoot.available
         icon: "desktop_windows"
         command: [`${Paths.home}/.local/bin/reboot-to-windows`]
 
