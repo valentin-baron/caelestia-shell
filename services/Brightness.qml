@@ -20,6 +20,10 @@ Singleton {
     }
     readonly property list<Monitor> monitors: variants.instances
     property bool appleDisplayPresent: false
+    // brightnessctl without -d takes the first backlight it finds. On hybrid-graphics laptops
+    // that can be nvidia_0, which the dGPU registers even though the iGPU drives the panel, so
+    // writes go nowhere. Prefer any other backlight; fall back to brightnessctl's own pick.
+    readonly property string backlightSh: 'd=$(ls /sys/class/backlight | grep -v "^nvidia" | head -n1); brightnessctl ${d:+-d "$d"} "$@"'
 
     function getMonitorForScreen(screen: ShellScreen): var {
         return monitors.find(m => m.modelData === screen);
@@ -215,7 +219,7 @@ Singleton {
             else if (isDdc)
                 Quickshell.execDetached(["ddcutil", "-b", busNum, "setvcp", "10", rounded]);
             else
-                Quickshell.execDetached(["brightnessctl", "s", `${rounded}%`]);
+                Quickshell.execDetached(["sh", "-c", root.backlightSh, "sh", "s", `${rounded}%`]);
 
             if (isDdc)
                 timer.restart();
@@ -227,7 +231,7 @@ Singleton {
             else if (isDdc)
                 initProc.command = ["ddcutil", "-b", busNum, "getvcp", "10", "--brief"];
             else
-                initProc.command = ["sh", "-c", "echo a b c $(brightnessctl g) $(brightnessctl m)"];
+                initProc.command = ["sh", "-c", `bl() { ${root.backlightSh}; }; echo a b c $(bl g) $(bl m)`];
 
             initProc.running = true;
         }
