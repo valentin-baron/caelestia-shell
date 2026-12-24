@@ -202,7 +202,10 @@ Singleton {
         }
 
         function setBrightness(value: real): void {
-            value = Math.max(0, Math.min(1, value));
+            // A laptop panel's backlight can switch fully off at 0, leaving a black screen that
+            // only the shell can undo. External monitors stay visible at 0, so they keep it.
+            const min = isDdc || isAppleDisplay ? 0 : 0.05;
+            value = Math.max(min, Math.min(1, value));
             const rounded = Math.round(value * 100);
             if (Math.round(brightness * 100) === rounded)
                 return;
